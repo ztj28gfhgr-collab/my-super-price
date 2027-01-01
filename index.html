@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Super Price</title>
+<meta name="claude:search" content="スーパー3店舗の価格を記録して比較するスマホ向けアプリ。単価計算、買い物リスト、価格履歴が使える。白と深緑の値札風デザイン。">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Super Price"><meta name="theme-color" content="#0f4d37"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<meta name="claude:search" content="スーパー3店舗の価格を記録して比較するスマホ向けアプリ。単価計算、買い物リスト、価格履歴が使える。白と深緑の値札風デザイン。">
+<style>
+:root{--bg:#fff;--fg:#1d2a24;--sub:#66756d;--g:#0f4d37;--on:#fff;--tint:#eef4f0;--line:#dbe5df;--red:#a8382b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101814;--fg:#e8efeb;--sub:#9badA3;--g:#86c9a8;--on:#0c1a13;--tint:#18261f;--line:#2b3b33;--red:#f08a7c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101814;--fg:#e8efeb;--sub:#9bada3;--g:#86c9a8;--on:#0c1a13;--tint:#18261f;--line:#2b3b33;--red:#f08a7c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:520px;margin:auto;padding:16px 16px 110px}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;color:var(--g);font-size:24px;margin:4px 0}
+h2{font-size:17px;margin:28px 0 8px;color:var(--g)}
+.s{color:var(--sub);font-size:13px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cell{border:1px solid var(--line);border-radius:6px;padding:8px 4px;text-align:center;font-size:12px}
+.cell b{display:block;font-size:20px}
+.best{background:var(--g);color:var(--on);border-color:var(--g)}
+.tag{font-size:11px;border:1px solid var(--red);color:var(--red);border-radius:3px;padding:0 4px;white-space:nowrap}
+.best .tag{color:inherit;border-color:currentColor}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;max-width:100%}
+input,select,textarea{width:100%}
+button{cursor:pointer}
+.p{background:var(--g);color:var(--on);border-color:var(--g);font-weight:700}
+label{display:block;font-size:13px;margin-top:10px}
+input[type=checkbox]{width:26px;min-height:26px;accent-color:var(--g)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;font-size:13px;min-height:58px}
+nav .on{color:var(--g);font-weight:700;box-shadow:inset 0 3px var(--g)}
+a{color:var(--g)}
+</style></head><body>
+<main id="app"></main><nav id="nav"></nav>
+<script>
+const S=['マルエツ','オオゼキ','まいばすけっと'],C='野菜,果物,肉,魚,卵・乳製品,豆腐・納豆,米・パン・麺類,調味料,冷凍食品,飲料,お菓子,惣菜,日用品,その他'.split(',');
+const $=i=>document.getElementById(i),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sample=()=>[['卵 10個入り','卵・乳製品',10,'個',[258,238,268]],['牛乳','卵・乳製品',1000,'ml',[228,218,235]],['豚こま肉','肉',300,'g',[298,278,null]]].flatMap(([name,cat,qty,unit,p])=>p.map((price,i)=>price&&{id:id(),name,cat,qty,unit,price,store:S[i],date:day(),sample:true}).filter(Boolean));
+let D,view='home',edit=null,q='',cat='',sort='name',warn='';
+let broken=false;try{D=JSON.parse(localStorage.getItem('msp1'));if(D&&!Array.isArray(D.items))throw 0}catch(e){broken=true;D=null;warn='保存データを読めません。上書きを防ぐため保存を止めています。'}
+if(!D||!D.items)D={items:sample(),list:[]};
+function save(){if(broken)return;try{localStorage.setItem('msp1',JSON.stringify(D));warn=''}catch(e){warn='保存できませんでした。'+(e.name=='QuotaExceededError'?'原因: 保存容量の不足。iPhoneの空き容量を増やしてください。':'原因: ブラウザが保存を許可していません('+e.name+')。プライベートブラウズを終了してください。')+'直るまでアプリを閉じないでください。閉じると今の入力が失われます。'}}
+const base=r=>r.qty*(r.unit=='kg'||r.unit=='L'?1000:1),kind=r=>r.unit=='g'||r.unit=='kg'?'g':r.unit=='個'?'個':'ml';
+const up=r=>r.price/base(r),yen=n=>Math.round(n).toLocaleString()+'円',y1=n=>(Math.round(n*10)/10).toLocaleString()+'円';
+const unitText=r=>/米$|^米/.test(r.name)&&kind(r)=='g'?`1kg ${yen(up(r)*1000)}`:kind(r)=='個'?'1個 '+y1(up(r)):`100${kind(r)} ${y1(up(r)*100)} / 1${kind(r)=='g'?'kg':'L'} ${yen(up(r)*1000)}`;
+const active=r=>(!r.from||r.from<=day())&&(!r.to||r.to>=day());
+const names=()=>[...new Set(D.items.map(r=>r.name))];
+const hist=(n,s)=>D.items.map((r,i)=>[r,i]).filter(([r])=>r.name==n&&r.store==s).sort((a,b)=>b[0].date.localeCompare(a[0].date)||b[1]-a[1]).map(x=>x[0]);
+const fresh=r=>!r.sample&&(Date.parse(day())-Date.parse(r.date))/864e5<=7;
+const latest=(n,s)=>{const seen=new Set;return hist(n,s).filter(r=>!r.sample&&active(r)).filter(r=>{const k=[r.brand,r.qty,r.unit,!!r.sample].join('|');return !seen.has(k)&&seen.add(k)})};
+const cur=(n,s)=>latest(n,s).filter(fresh).sort((a,b)=>up(a)-up(b))[0];
+function offers(n){const a=S.map(s=>cur(n,s)).filter(Boolean);if(!a.length)return[];const k=kind(a[0]);return a.filter(r=>kind(r)==k).sort((x,y)=>up(x)-up(y))}
+const sm=r=>r.sample?' <span class="tag">サンプル</span>':'';
+function card(n){const o=offers(n),b=o[0];
+return `<div style="padding:14px 0;border-bottom:1px solid var(--line)"><div class="row" style="border:0;padding:0 0 6px"><b>${esc(n)}</b><button data-a="add" data-n="${esc(n)}">リストへ</button><button data-a="fav" data-n="${esc(n)}" aria-label="お気に入り">${D.fav.includes(n)?'★':'☆'}</button></div><div class="tri">${S.map(s=>{const r=cur(n,s);if(!r){const z=latest(n,s)[0]||hist(n,s).find(v=>v.sample);return`<div class="cell s">${s}<b>${z?yen(z.price):'－'}</b>${z?(z.sample?'比較対象外':'要確認(比較対象外)')+sm(z):'価格情報なし'}</div>`}const ok=o.includes(r),win=ok&&o.length>1&&up(r)==up(b),h=hist(n,s),old=h.slice(h.indexOf(r)+1).find(x=>!x.sample==!r.sample&&(x.brand||'')==(r.brand||'')&&x.qty==r.qty),d=old&&kind(old)==kind(r)?up(r)-up(old):0;
+return`<div class="cell ${win?'best':''}">${s}<b>${yen(r.price)}</b>${r.qty}${r.unit}<br>${kind(r)=='個'?'1個'+y1(up(r)):'100'+kind(r)+' '+y1(up(r)*100)}<br>${win?'最安 ':ok&&o.length>1?'+'+Math.round((up(r)/up(b)-1)*100)+'% ':!ok?'単位が違い比較不可 ':''}${(Date.parse(day())-Date.parse(r.date))/864e5>7?'要確認 ':''}${r.type||''} ${r.date.slice(5)}更新 ${d>0?'↑値上がり':d<0?'↓値下がり':''}${sm(r)}</div>`}).join('')}</div>
+<details><summary class="s">履歴・編集</summary>${S.flatMap(s=>hist(n,s)).map(r=>`<div class="row s"><span>${r.date} ${r.store}<br>${yen(r.price)}(${r.qty}${r.unit}) ${unitText(r)}<br>税率${tr(r)}%${r.taxRate?'':'(推定)'}${r.brand?'<br>'+esc(r.brand):''}${r.src?' '+r.src:''}${r.from||r.to?`<br>特売 ${r.from||''}〜${r.to||''}${active(r)?'':'(期間外)'}`:''}${r.memo?'<br>'+esc(r.memo):''}</span><span><button data-a="edit" data-i="${r.id}">編集</button> ${!r.sample&&active(r)&&!fresh(r)?`<button data-a="ok" data-i="${r.id}">今日も同じ価格</button>`:''}</span></div>`).join('')}</details></div>`}
+function list(){let a=names().filter(n=>n.includes(q)&&(!cat||D.items.some(r=>r.name==n&&r.cat==cat)));
+const price=n=>offers(n)[0]?.price??1e12;
+const gap=n=>{const o=offers(n);return o.length>1?up(o.at(-1))/up(o[0]):0};
+a.sort(sort=='price'?(x,y)=>price(x)-price(y):sort=='gap'?(x,y)=>gap(y)-gap(x):(x,y)=>x.localeCompare(y,'ja'));
+return a.map(card).join('')||'<p>該当する商品がありません。「登録」から追加できます。</p>'}
+function stats(){const multi=names().map(offers).filter(o=>o.length>1),all=multi.filter(o=>o.length==3);
+return S.map(s=>{const v=multi.flatMap(o=>o.filter(r=>r.store==s).map(r=>up(r)/up(o[0])-1)),p=all.map(o=>o.find(r=>r.store==s).price),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+return`<div class="row"><b>${s}</b><span class="s">${p.length?'平均 '+yen(avg(p))+' / ':''}${v.length?'最安との差 平均+'+y1(avg(v)*100).replace('円','%'):'比較データなし'}</span></div>`}).join('')+`<p class="s">平均価格は3店すべてに登録がある${all.length}商品、差は単価で計算(サンプル価格は除外)。</p>`}
+const views={
+cmp(){return`<h1>価格比較</h1><input id="q" placeholder="商品名で検索" value="${esc(q)}"><p class="tri" style="grid-template-columns:1fr 1fr"><select id="cat" aria-label="カテゴリー"><option value="">全カテゴリー</option>${C.map(c=>`<option ${c==cat?'selected':''}>${c}</option>`).join('')}</select><select id="sort" aria-label="並び順">${[['name','名前順'],['price','価格が安い順'],['gap','店の価格差が大きい順']].map(([v,t])=>`<option value="${v}" ${v==sort?'selected':''}>${t}</option>`).join('')}</select></p><div id="res">${list()}</div><h2>店舗別の平均と差</h2>${stats()}`},
+form(){const z=D.items.find(x=>x.id==edit),r=z?{...z,price:z.ex??z.price+(z.off||0),tax:z.ex!=null?'税抜':'税込',}:{store:S[0],unit:'g',date:day()};
+const f=(k,t,type='text',x='')=>`<label>${t}<input name="${k}" type="${type}" value="${esc(r[k])}" ${x}></label>`;
+const sel=(k,t,a)=>`<label>${t}<select name="${k}">${a.map(v=>`<option ${v==r[k]?'selected':''}>${v}</option>`).join('')}</select></label>`;
+return`<h1>${edit?'価格を編集':'価格を登録'}</h1><p class="s">値段が変わったときは、編集せず新しく登録すると履歴に残ります。</p><form id="f">${f('name','商品名(同じ商品は同じ名前で)','text','required list="nm"')}<datalist id="nm">${names().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${sel('store','店舗',S)}${f('price','販売価格(円)','number','required min="1" step="any" inputmode="decimal"')}${f('off','現金値引き(1パック・税込の円)','number','min="0" step="any"')}${sel('tax','入力した価格は',['税込','税抜'])}<label>消費税率<select name="taxRate" ${z?'':'required'}><option value="">${z?'推定のまま('+tr(z)+'%)':'選んでください'}</option>${[8,10].map(v=>`<option value="${v}" ${z&&z.taxRate==v?'selected':''}>${v}%</option>`).join('')}</select></label>${f('pb','ポイント対象額(1パックの円・空欄は自動)','number','min="0" step="any"')}${sel('type','価格の種類',['通常価格','チラシ特売'])}${sel('src','取得元',['店頭で確認','チラシ','公式アプリ'])}<label>オオゼキのポイント<select name="pt">${[[1,'通常'],[2,'2倍'],[5,'5倍'],[10,'10倍'],[0,'対象外']].map(([v,t])=>`<option value="${v}" ${v==(r.pt??1)?'selected':''}>${t}</option>`).join('')}</select></label>${f('qty','容量・重量・個数','number','required min="0.01" step="any" inputmode="decimal"')}${sel('unit','単位',['g','kg','ml','L','個'])}${sel('cat','カテゴリー',C)}${f('brand','ブランド')}${f('date','チラシ掲載日・確認日','date','required')}${f('from','特売開始日','date')}${f('to','特売終了日','date')}${f('memo','メモ')}<p><button class="p" style="width:100%">保存する</button></p></form>${edit?'<button data-a="del" style="color:var(--red)">この価格を削除</button>':''}`},
+};
+const BUDGET=22000;D.list||=[];D.log||=[];D.fav||=[];D.rate??=1;
+const age=r=>(Date.parse(day())-Date.parse(r.date))/864e5,usable=r=>!!r&&fresh(r);
+const rd=v=>D.round=='ceil'?Math.ceil(v-1e-6):D.round=='round'?Math.round(v+1e-6):Math.floor(v+1e-6);
+const tr=r=>+(r.taxRate??(r.cat=='日用品'?10:8));
+const pbase=r=>r.pb!=null&&r.pb!==''?+r.pb:D.basis=='in'?r.price:r.ex??r.price*100/(100+tr(r));
+const pts=(r,n)=>r.store=='オオゼキ'?rd(pbase(r)*n*(D.rate??1)/100*(r.pt??1)):0,est=()=>D.checked?'':'(概算)';
+const eff=(r,n)=>r.price*n-pts(r,n),food=l=>l.cat!='日用品',sum=a=>a.reduce((t,l)=>t+l.actual,0);
+const month=m=>D.log.filter(l=>l.date.startsWith(m)&&food(l));
+const vars=(n,s)=>{const k=offers(n)[0],seen=new Set;return k?latest(n,s).filter(r=>fresh(r)&&kind(r)==kind(k)):[]};
+const need=x=>{const r=cur(x.name,'オオゼキ')||offers(x.name)[0];return x.need??(r?x.qty*base(r):null)};
+function buyAt(x,s){const a=vars(x.name,s),want=Math.min(30000,need(x));if(!a.length||!want)return null;
+const best=[0],pick=[];for(let n=1;n<=want;n++){best[n]=Infinity;for(const r of a){const c=best[Math.max(0,n-Math.round(base(r)))]+r.price;if(c<best[n]){best[n]=c;pick[n]=r}}}
+const m=new Map;for(let n=want;n>0;n-=Math.round(base(pick[n])))m.set(pick[n],(m.get(pick[n])||0)+1);
+const g=[...m],t=f=>g.reduce((v,[r,c])=>v+f(r,c),0),pay=t((r,c)=>r.price*c),pt=t(pts);
+return{g,store:s,pay,pt,eff:pay-pt,packs:t((r,c)=>c),amount:t((r,c)=>base(r)*c),cat:g[0][0].cat,sample:g.some(([r])=>r.sample),old:g.some(([r])=>age(r)>7)}}
+function plan(){const rows=D.list.map(x=>{const at=Object.fromEntries(S.map(s=>[s,buyAt(x,s)])),all=Object.values(at).filter(Boolean).sort((a,b)=>a.eff-b.eff);return{x,at,o:at['オオゼキ'],low:all[0]}});
+const save=rows.reduce((t,p)=>t+(p.o?p.o.eff-p.low.eff:0),0),split=save>=300;
+for(const p of rows)p.r=p.x.store?p.at[p.x.store]:split?p.low:p.o||p.low;
+const old=D.list.some(x=>S.some(s=>latest(x.name,s).some(r=>!r.sample&&!fresh(r)))||!cur(x.name,'オオゼキ'));
+const got=rows.filter(p=>p.r),t=f=>got.reduce((v,p)=>v+f(p.r),0);
+return{rows,save,split,old,off:t(r=>r.g.reduce((v,[q,c])=>v+(q.off||0)*c,0)),total:t(r=>r.pay),food:t(r=>r.cat=='日用品'?0:r.pay),pt:t(r=>r.pt),miss:rows.length-got.length,sample:got.some(p=>p.r.sample)}}
+const line=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+function budget(){const m=month(day().slice(0,7)),s=sum(m),p=plan(),over=s+p.food>BUDGET;
+return`<div style="background:var(--tint);border-radius:12px;padding:16px"><span class="s">今月の残り予算(予算${yen(BUDGET)})</span><b style="display:block;font-size:34px;color:var(--g)">${yen(BUDGET-s)}</b><progress max="${BUDGET}" value="${s}" style="width:100%;accent-color:var(--g)"></progress>${line('実際の支出',yen(s)+' ('+Math.round(s/BUDGET*100)+'%)')}${line('買い物リストの予定(食品)',yen(p.food)+(p.miss?' +未確認'+p.miss+'件':'')+(p.sample?' サンプル含む':''))}${line('予定分を買った後の残り',yen(BUDGET-s-p.food))}${over?'<p style="color:var(--red)">予算を超える見込みです。</p>':''}</div>`}
+views.home=()=>{const best=names().map(n=>offers(n).filter(usable)).filter(o=>o.length).slice(0,8),last=D.items.filter(r=>!r.sample).map(r=>r.date).sort().at(-1),p=plan();
+return`<h1>My Super Price</h1>${budget()}<p><button class="p" data-a="go" data-v="shop" style="width:100%">買い物リストを開く</button></p>
+<h2>お買い得情報</h2>${S.map(s=>{const a=D.items.filter(r=>r.store==s&&(r.type=='チラシ特売'||r.to)&&active(r)&&usable(r));return line(s,`<span class="s">${a.map(r=>esc(r.name)+' '+yen(r.price)+sm(r)).join('<br>')||'登録なし'}</span>`)}).join('')}
+<h2>商品別の最安値</h2>${best.map(o=>line(esc(o[0].name)+sm(o[0])+`<br><span class="s">${o[0].store}${age(o[0])>7?' 要確認':''}</span>`,unitText(o[0]).split(' / ')[0])).join('')||'<p class="s">価格を登録すると表示されます。</p>'}
+<h2>オオゼキのポイント${est()}</h2>${line('今回の予定',p.pt+'pt')}${line('今月の獲得見込み',D.log.filter(l=>l.date.startsWith(day().slice(0,7))).reduce((t,l)=>t+(l.pt||0),0)+'pt')}<p class="s">価格の最終更新日: ${last||'実際の価格はまだありません'}</p>`};
+views.shop=()=>{const p=plan(),freq=n=>D.log.filter(l=>l.name==n).length,fav=[...new Set([...D.fav,...D.log.map(l=>l.name).filter(n=>freq(n)>=3)])];
+const rows=p.rows.map(({x,r})=>{const o=offers(x.name)[0]||D.items.find(v=>v.name==x.name&&!v.sample),u=o?kind(o):'';
+return`<div style="border-bottom:1px solid var(--line);padding:10px 0"><div class="row" style="border:0"><b>${esc(x.name)}</b><button data-a="rm" data-i="${x.id}" aria-label="削除">✕</button></div>
+<label style="margin:0">必要な量(${u||'価格登録後に入力'})<input type="number" min="1" inputmode="numeric" value="${need(x)??''}" ${u?'':'disabled'} data-c="need" data-i="${x.id}"></label>
+<p class="s">${r?r.store+'<br>'+r.g.map(([v,c])=>`${v.qty}${v.unit}×${c} ${yen(v.price*c)}(${unitText(v).split(' / ')[0]})${age(v)>7?' 要確認':''}${sm(v)}`).join('<br>')+`<br>計${r.amount}${u} ${yen(r.pay)}`:'価格情報なし'}</p>
+<div class="tri" style="grid-template-columns:1fr 1fr"><select data-c="store" data-i="${x.id}" aria-label="店舗"><option value="">おすすめの店</option>${S.map(s=>`<option ${s==x.store?'selected':''}>${s}</option>`).join('')}</select><input type="number" min="0" id="a${x.id}" inputmode="numeric" placeholder="支払額" value="${r&&!r.sample?r.pay:''}" aria-label="支払額"></div><button class="p" style="width:100%;margin-top:6px" data-a="buy" data-i="${x.id}">この金額で購入済み</button></div>`}).join('');
+const stores=S.map(s=>{const a=p.rows.map(q=>q.at[s]),g=a.filter(Boolean),t=f=>g.reduce((v,r)=>v+f(r),0),miss=a.length-g.length;return line(s+'でまとめ買い',(g.length?yen(t(r=>r.eff))+(t(r=>r.pt)?est():'')+(t(r=>r.pt)?` <span class="s">(支払${yen(t(r=>r.pay))})</span>`:''):'－')+(miss?` <span class="tag">未確認${miss}件を除く</span>`:'')+(g.some(r=>r.old)?' <span class="tag">要確認の価格あり</span>':''))}).join('');
+return`<h1>買い物リスト</h1><div class="tri" style="grid-template-columns:1fr auto"><input id="new" placeholder="商品名" list="nm2"><button class="p" data-a="new">追加</button></div><datalist id="nm2">${names().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><p>${fav.map(n=>`<button data-a="add" data-n="${esc(n)}">${esc(n)}</button>`).join(' ')}</p>${rows}
+${D.list.length?`<h2>おすすめプラン</h2><p>${p.split?`店を分ける案があります。`:`オオゼキ中心がおすすめです。`}${p.old?'節約額は未確定です(要確認または未登録の価格があります)。'+(p.split?'確認できる価格だけの暫定値: '+yen(p.save)+est():''):'節約額: '+yen(p.save)+est()}</p>${line('現金値引き(反映済み)',yen(p.off))}${line('予定支払額',yen(p.total))}${line('ポイント相当額'+est(),'−'+yen(p.pt))}${line('実質負担額'+est(),yen(p.total-p.pt))}${stores}<p class="s">必要量を満たすパックの組み合わせで計算しています。</p>`:''}`};
+views.money=()=>{const now=day().slice(0,7),m=month(now),by=k=>{const o={};for(const l of k)o[l.cat]=(o[l.cat]||0)+l.actual;return Object.entries(o)};
+const months=[...new Set(D.log.map(l=>l.date.slice(0,7)))].sort().reverse();
+return`<h1>食費</h1>${budget()}${line('予定していた購入',yen(sum(m.filter(l=>!l.un))))}${line('予定外の購入',yen(sum(m.filter(l=>l.un))))}<h2>カテゴリー別</h2>${by(m).map(([c,v])=>line(c,yen(v))).join('')||'<p class="s">今月の記録はありません。</p>'}
+<h2>予定外の購入を記録</h2><form id="u"><label>商品名<input name="name" required></label><label>支払額(円)<input name="actual" type="number" min="0" required></label><label>数量<input name="qty" type="number" min="1" value="1" required></label><label>店舗<select name="store">${S.map(s=>`<option>${s}</option>`).join('')}</select></label><label>カテゴリー<select name="cat">${C.map(c=>`<option>${c}</option>`).join('')}</select></label><p><button class="p" style="width:100%">記録する</button></p></form>
+<h2>月別の食費</h2>${months.map(x=>line(x,yen(sum(month(x))))).join('')}<h2>購入履歴</h2>${[...D.log].reverse().map(l=>`<div class="row"><span>${esc(l.name)} ×${l.qty}<br><span class="s">${l.date} ${l.store} <input type="number" min="0" value="${l.actual}" data-c="actual" data-i="${l.id}" aria-label="実際の金額" style="width:110px">円${l.un?' 予定外':l.plan!=null?' (予定'+yen(l.plan)+')':''}</span></span><span><button data-a="add" data-n="${esc(l.name)}">再登録</button> <button data-a="unlog" data-i="${l.id}" aria-label="記録を削除">✕</button></span></div>`).join('')}`};
+views.set=()=>{const g=s=>'https://www.google.com/search?q='+encodeURIComponent(s+' チラシ'),link=(t,u)=>`<div class="row"><a href="${u}" target="_blank" rel="noopener">${t}</a></div>`;
+return`<h1>チラシと設定</h1>${link('マルエツのチラシを探す',g('マルエツ'))}${link('オオゼキのチラシを探す',g('オオゼキ'))}${link('まいばすけっとを探す',g('まいばすけっと'))}<p class="s">自動取得と画像読み取りは未対応です。チラシを見て「登録」から入力してください。</p>
+<h2>オオゼキのポイント</h2><label>通常のポイント付与率(%)<input type="number" min="0" step="0.1" value="${D.rate}" data-c="rate"></label><label>計算の基準<select data-c="basis"><option value="ex">税抜金額</option><option value="in" ${D.basis=='in'?'selected':''}>税込金額</option></select></label><label>端数処理(商品ごと・パック数の合計に適用)<select data-c="round">${[['floor','切り捨て'],['round','四捨五入'],['ceil','切り上げ']].map(([v,t])=>`<option value="${v}" ${D.round==v?'selected':''}>${t}</option>`).join('')}</select></label><label><input type="checkbox" data-c="checked" ${D.checked?'checked':''}> オオゼキの付与条件を自分で確認した</label><p class="s">未確認の間は「概算」と表示します。倍率・対象外・対象額は商品ごとに設定できます。実際のレジの計算とは異なる場合があります。</p><h2>データについて</h2><p class="s">このiPhoneのブラウザ内だけに保存されます。ブラウザのデータ削除や機種変更で失われることがあります。</p><button data-a="clear">サンプル価格をすべて削除</button>`};
+function render(){$('app').innerHTML=(warn?`<p style="color:var(--red)">${warn}</p>`:'')+views[view]();$('nav').innerHTML=[['home','ホーム'],['cmp','比較'],['form','登録'],['shop','買い物'],['money','食費'],['set','設定']].map(([v,t])=>`<button class="${v==view?'on':''}" data-a="go" data-v="${v}">${t}</button>`).join('')}
+function addList(n){if(!D.list.some(x=>x.name==n))D.list.push({id:id(),name:n,qty:1,store:''});save()}
+let armed;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v,i,n}=b.dataset;
+if(['del','clear','rm','unlog'].includes(a)&&armed!=b){armed=b;b.textContent='再度押す';return}
+if(a=='go'){view=v;edit=null;scrollTo(0,0)}
+if(a=='edit'){edit=i;view='form';scrollTo(0,0)}
+if(a=='ok'){const r=D.items.find(x=>x.id==i);D.items.push({...r,id:id(),date:day()})}
+if(a=='add'){addList(n);b.textContent='追加済み';return}
+if(a=='fav'){D.fav=D.fav.includes(n)?D.fav.filter(x=>x!=n):[...D.fav,n]}
+if(a=='new'){const t=$('new').value.trim();if(!t)return;addList(t)}
+if(a=='buy'){const{x,r}=plan().rows.find(p=>p.x.id==i),val=$('a'+i).value;if(val===''){$('a'+i).placeholder='金額を入力';$('a'+i).focus();return}
+const real=r&&!r.sample;D.log.push({id:id(),date:day(),name:x.name,qty:r?r.packs:x.qty,amount:r?.amount,store:r?.store||x.store||'オオゼキ',cat:r?.cat||'その他',plan:real?r.pay:null,actual:+val,pt:real?rd(r.pt*val/r.pay):0});D.list=D.list.filter(y=>y.id!=i)}
+if(a=='rm')D.list=D.list.filter(x=>x.id!=i);
+if(a=='unlog')D.log=D.log.filter(x=>x.id!=i);
+if(a=='del'){D.items=D.items.filter(x=>x.id!=edit);edit=null;view='cmp'}
+if(a=='clear')D.items=D.items.filter(x=>!x.sample);
+save();render()});
+document.addEventListener('submit',e=>{e.preventDefault();const r=Object.fromEntries(new FormData(e.target));r.name=r.name.trim();if(!r.name)return;r.qty=+r.qty;
+if(e.target.id=='u'){D.log.push({...r,id:id(),date:day(),actual:+r.actual,un:true,plan:null});save();render();return}
+r.price=+r.price;if(r.taxRate)r.taxRate=+r.taxRate;else delete r.taxRate;r.ex=null;if(r.tax=='税抜'){if(!+r.off)r.ex=r.price;r.price=Math.floor(r.price*(100+tr(r))/100+1e-6)}delete r.tax;r.off=Math.min(+r.off||0,r.price);r.price-=r.off;r.pt=+r.pt;r.updated=new Date().toISOString();r.id=edit||id();const i=D.items.findIndex(x=>x.id==edit);if(D.items[i]?.sample&&D.items[i].price==r.price)r.sample=true;if(i>=0&&(D.items[i].date!=r.date||D.items[i].sample&&!r.sample||D.items[i].price!=r.price&&['brand','qty','unit'].every(k=>(D.items[i][k]||'')==(r[k]||'')))){r.id=id();D.items.push(r)}else i<0?D.items.push(r):D.items[i]=r;edit=null;q='';cat='';view='cmp';save();render();scrollTo(0,0)});
+document.addEventListener('change',e=>{const t=e.target,k=t.dataset.c;if(['rate','basis','round','checked'].includes(k)){D[k]=k=='rate'?Math.max(0,+t.value||0):k=='checked'?t.checked:t.value;save();render()}else if(k=='actual'){const l=D.log.find(y=>y.id==t.dataset.i),v=+t.value;if(t.value!==''&&v>=0){l.pt=l.actual?rd((l.pt||0)*v/l.actual):l.pt;l.actual=v;save()}render()}else if(k){const x=D.list.find(y=>y.id==t.dataset.i);x[k]=k=='need'?Math.min(30000,Math.max(1,Math.round(+t.value)||1)):t.value;save();render()}else if(t.id=='cat'||t.id=='sort'){t.id=='cat'?cat=t.value:sort=t.value;render()}});
+document.addEventListener('input',e=>{if(e.target.id=='q'){q=e.target.value;$('res').innerHTML=list()}});
+navigator.storage?.persist?.();
+render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+</script></body></html>
